@@ -95,10 +95,10 @@ struct _CalculationInput {
     /// Reads a JSON boolean or applies a default when absent.
     func boolean(_ name: String, default fallback: Bool) throws -> Bool {
         guard let raw = values[name] else { return fallback }
-        guard let number = raw as? NSNumber, String(cString: number.objCType) == "c" else {
+        guard let flag = _JSONValue.boolean(raw) else {
             throw _CalculationError(message: "\(name) must be a boolean.")
         }
-        return number.boolValue
+        return flag
     }
 
     /// Reads finite numeric values with a minimum length.
@@ -112,6 +112,12 @@ struct _CalculationInput {
         return try vector(name)
     }
 
+    /// The most values one vector or matrix argument may hold.
+    ///
+    /// Tools with tighter limits check them as well. This one bounds the memory any
+    /// single argument can take.
+    static let maximumValues = 1_000_000
+
     /// Reads a nonempty rectangular matrix with finite values.
     func matrix(_ name: String, minimumRows: Int = 1, width: Int? = nil) throws -> [[Double]] {
         guard let rows = values[name] as? [Any], rows.count >= minimumRows,
@@ -119,6 +125,9 @@ struct _CalculationInput {
             throw _CalculationError(message: "\(name) must contain at least \(minimumRows) nonempty rows.")
         }
         let columns = width ?? first.count
+        guard rows.count <= Self.maximumValues / columns else {
+            throw _CalculationError(message: "\(name) can hold at most 1,000,000 values.")
+        }
         return try rows.map { row in
             let row = try Self.vector(row, named: name, minimumCount: 1)
             guard row.count == columns else {
@@ -163,17 +172,19 @@ struct _CalculationInput {
 
     /// Reads a finite JSON number while rejecting booleans.
     static func number(_ value: Any?, named name: String) throws -> Double {
-        guard let number = value as? NSNumber, String(cString: number.objCType) != "c",
-              number.doubleValue.isFinite else {
+        guard let value, let number = _JSONValue.number(value), number.isFinite else {
             throw _CalculationError(message: "\(name) must contain only finite numbers.")
         }
-        return number.doubleValue
+        return number
     }
 
     /// Reads a JSON array of finite numbers.
     private static func vector(_ value: Any?, named name: String, minimumCount: Int) throws -> [Double] {
         guard let values = value as? [Any], values.count >= minimumCount else {
             throw _CalculationError(message: "\(name) requires at least \(minimumCount) numeric values.")
+        }
+        guard values.count <= maximumValues else {
+            throw _CalculationError(message: "\(name) can hold at most 1,000,000 values.")
         }
         return try values.map { try number($0, named: name) }
     }

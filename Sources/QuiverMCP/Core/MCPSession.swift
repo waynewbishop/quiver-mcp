@@ -13,18 +13,23 @@
 
 import Foundation
 
-/// Serves the Quiver calculation tools over a single MCP stdio connection.
+/// Handles the MCP protocol for one client session, independent of how messages travel.
 ///
-/// The server owns protocol framing, lifecycle state, and tool result encoding.
-/// Each tool passes its request data to ``_QuiverCalculation``. The server
-/// retains only the handshake state between requests.
-@_documentation(visibility: internal)
-struct _MCPServer {
+/// A transport hands the session one complete JSON-RPC message at a time and sends back
+/// whatever reply it returns. ``MCPStdioTransport`` does this over standard input and
+/// output, with one session for the life of the process.
+///
+/// The session retains only the handshake state between messages. Each tool passes its
+/// request data to Quiver and keeps no inputs or results.
+struct MCPSession: Sendable {
+    /// The version this server reports during initialization.
+    static let serverVersion = "0.1.0"
+
     /// Determines which requests the host can send during initialization.
     private var connection = Connection.awaitingInitialize
 
     /// Tracks the two messages that must arrive before tool discovery.
-    private enum Connection {
+    private enum Connection: Sendable {
         /// Awaits the host's initialization request and proposed protocol version.
         case awaitingInitialize
         /// Awaits the host's notification that initialization is complete.
@@ -33,45 +38,39 @@ struct _MCPServer {
         case ready
     }
 
-    /// Processes newline-delimited JSON-RPC messages until stdin closes.
+    /// Creates a session that awaits the host's initialization request.
+    init() {}
+
+    /// Handles one JSON-RPC message and encodes the reply.
     ///
-    /// Each calculation finishes before the loop reads the next message.
-    /// Encoded JSON fits on one line even when a string contains line breaks.
+    /// The reply is a single line of UTF-8 JSON with no trailing newline, since each
+    /// transport frames messages its own way.
     ///
-    /// - Throws: An error when a response cannot be encoded or written.
-    mutating func serve() throws {
-        try serve(input: .standardInput, output: .standardOutput)
+    /// - Parameter message: One complete UTF-8 JSON-RPC message.
+    /// - Returns: The encoded reply, or nil when the message is a notification.
+    /// - Throws: An error when the reply can't be encoded as JSON.
+    mutating func respond(to message: Data) throws -> Data? {
+        guard let response = try handle(message) else { return nil }
+        return try Self.encode(response)
     }
 
-    /// Frames bytes on LF and writes each response as soon as its frame is complete.
+    /// Encodes a JSON-RPC error reply that no request ID can be matched to.
+    ///
+    /// Transports use this for a message they reject before the session sees it, such as
+    /// one over the size limit.
+    ///
     /// - Parameters:
-    ///   - input: The incoming byte stream.
-    ///   - output: The JSON-RPC response stream.
-    /// - Throws: An error when a response cannot be encoded or written.
-    mutating func serve(input: FileHandle, output: FileHandle) throws {
-        var frame = Data()
-        while true {
-            let chunk = input.availableData
-            if chunk.isEmpty { break }
-
-            var remaining = chunk[...]
-            while let newline = remaining.firstIndex(of: 0x0A) {
-                frame.append(contentsOf: remaining[..<newline])
-                try writeResponse(to: frame, output: output)
-                frame.removeAll(keepingCapacity: true)
-                remaining = remaining[remaining.index(after: newline)...]
-            }
-            frame.append(contentsOf: remaining)
-        }
-        if !frame.isEmpty { try writeResponse(to: frame, output: output) }
+    ///   - code: The JSON-RPC error code.
+    ///   - message: A short explanation of the failure.
+    /// - Returns: The encoded reply, with no trailing newline.
+    /// - Throws: An error when the reply can't be encoded as JSON.
+    static func encodedError(code: Int, message: String) throws -> Data {
+        try encode(error(id: NSNull(), code: code, message: message))
     }
 
-    /// Writes one response line when the request produces a response.
-    private mutating func writeResponse(to frame: Data, output: FileHandle) throws {
-        guard let response = try handle(frame) else { return }
-        var encoded = try JSONSerialization.data(withJSONObject: response, options: [.sortedKeys])
-        encoded.append(0x0A)
-        try output.write(contentsOf: encoded)
+    /// Encodes a reply as compact JSON with sorted keys.
+    private static func encode(_ response: [String: Any]) throws -> Data {
+        try JSONSerialization.data(withJSONObject: response, options: [.sortedKeys])
     }
 
     // MARK: - JSON-RPC lifecycle
@@ -81,7 +80,7 @@ struct _MCPServer {
     /// A request with an ID receives a result or an error bearing the same ID.
     /// The initialized notification advances the connection without writing a reply.
     ///
-    /// - Parameter input: One UTF-8 message from the transport.
+    /// - Parameter input: One complete UTF-8 message from the transport.
     /// - Returns: A response object or nil for a notification.
     /// - Throws: An error when the tool result cannot be serialized.
     private mutating func handle(_ input: Data) throws -> [String: Any]? {
@@ -154,7 +153,7 @@ struct _MCPServer {
             return [
                 "protocolVersion": supportedVersions.contains(requestedVersion) ? requestedVersion : "2025-11-25",
                 "capabilities": ["tools": ["listChanged": false]],
-                "serverInfo": ["name": "quiver-mcp", "version": "0.1.0"]
+                "serverInfo": ["name": "quiver-mcp", "version": Self.serverVersion]
             ]
         }
 
@@ -187,8 +186,8 @@ struct _MCPServer {
     /// - Returns: Whether the ID is a string or an integral JSON number.
     private static func isRequestIdentifier(_ value: Any) -> Bool {
         if value is String { return true }
-        guard let number = value as? NSNumber, String(cString: number.objCType) != "c" else { return false }
-        return number.doubleValue.isFinite && number.doubleValue.rounded() == number.doubleValue
+        guard let number = _JSONValue.number(value) else { return false }
+        return number.isFinite && number.rounded() == number
     }
 
     /// Wraps a failure in a JSON-RPC error response.
@@ -196,7 +195,7 @@ struct _MCPServer {
     ///   - id: The request ID or a JSON null when the ID is unavailable.
     ///   - code: The JSON-RPC error code.
     ///   - message: A short explanation of the failure.
-    /// - Returns: A response object suitable for the stdio transport.
+    /// - Returns: A response object for any transport.
     private static func error(id: Any, code: Int, message: String) -> [String: Any] {
         ["jsonrpc": "2.0", "id": id, "error": ["code": code, "message": message]]
     }

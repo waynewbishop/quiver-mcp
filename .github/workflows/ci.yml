@@ -9,7 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  macos:
+    name: Swift on macOS 15
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v6
@@ -25,3 +26,25 @@ jobs:
 
       - name: Test
         run: swift test
+
+  linux:
+    # Codex and Claude Code also run on Linux, so the server is built and tested there too.
+    name: Swift ${{ matrix.swift }} on Linux
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The minimum toolchain (swift-tools-version 6.1) and a current release
+        swift: ["6.1", "6.4"]
+    container: swift:${{ matrix.swift }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Show toolchain
+        run: swift --version
+
+      - name: Build
+        run: swift build --build-tests
+
+      - name: Test
+        run: swift test --skip-build

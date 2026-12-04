@@ -136,6 +136,21 @@ extension _QuiverCalculation {
         guard condition else { throw _CalculationError(message: message) }
     }
 
+    /// The most basic operations one request may ask for: one billion, a few seconds on one core.
+    ///
+    /// The limit keeps a runaway request from tying up the user's computer.
+    static let workLimit = 1_000_000_000.0
+
+    /// Rejects a request whose estimated work exceeds ``workLimit``.
+    /// - Parameters:
+    ///   - factors: The sizes whose product estimates the work, such as rows × features × iterations.
+    ///   - message: The explanation returned when the request is too large.
+    /// - Throws: A calculation error when the product exceeds the limit.
+    static func requireWork(_ factors: [Int], _ message: String) throws {
+        let work = factors.reduce(1.0) { $0 * Double($1) }
+        try require(work <= workLimit, message)
+    }
+
     /// Limits matrix dimensions and the total number of cells.
     static func boundedMatrix(_ input: _CalculationInput, _ name: String, minimumRows: Int = 1) throws -> [[Double]] {
         let rows = try input.matrix(name, minimumRows: minimumRows)

@@ -2,13 +2,13 @@
 
 **Statistics, machine learning, and numerical computing for your AI assistant, running locally in Swift.**
 
-Ask Claude Code, Codex, or another Model Context Protocol (MCP) client to analyze a dataset, fit a model, solve a linear system, or score a workout. Quiver MCP runs the calculation on your Mac and returns structured results your assistant can explain. It can also look up documentation for [Quiver](https://github.com/waynewbishop/quiver), the Swift library that does the work.
+Ask Claude Code, Codex, or another Model Context Protocol (MCP) client to analyze a dataset, fit a model, solve a linear system, or score a workout. Quiver MCP runs the calculation on your computer and returns structured results your assistant can explain. It can also look up documentation for [Quiver](https://github.com/waynewbishop/quiver), the Swift library that does the work.
 
 [![Swift 6.1+](https://img.shields.io/badge/Swift-6.1%2B-F05138?logo=swift&logoColor=white)](https://www.swift.org/)
 [![macOS 15+](https://img.shields.io/badge/macOS-15%2B-000000?logo=apple&logoColor=white)](https://www.apple.com/macos/)
 [![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-> **Developer preview.** Quiver MCP runs locally on your Mac.
+> **Developer preview.** Quiver MCP runs locally on your computer.
 
 ## See it work
 
@@ -48,7 +48,7 @@ You can also ask in your own words, such as why a fitted Quiver model is ready t
 
 ### Requirements
 
-- macOS 15 or later
+- macOS 15 or later, or Linux
 - Swift 6.1 or later
 - An MCP client that supports local stdio servers. The client launches Quiver MCP and communicates with it through standard input and output.
 
@@ -109,7 +109,7 @@ For a complete MCP exchange in the terminal, see [Fitting a Line](Sources/Quiver
 
 ## How it handles your data
 
-Quiver MCP performs calculations in memory on your Mac and requires no API key of its own. Each call supplies the data it needs. Quiver MCP retains no inputs, results, or fitted models between calls. When a tool fits a model and makes predictions, it does both in the same request.
+Quiver MCP performs calculations in memory on your computer and requires no API key of its own. Each call supplies the data it needs. Quiver MCP retains no inputs, results, or fitted models between calls. When a tool fits a model and makes predictions, it does both in the same request.
 
 Your MCP client may include tool inputs and results in the model conversation. How that conversation is processed or stored depends on your client and its settings.
 
@@ -155,6 +155,10 @@ After changing the source, rebuild the release executable used by your client:
 ```sh
 swift build -c release
 ```
+
+### Package layout
+
+`QuiverMCP.swift` starts the server. In `Core`, `MCPStdioTransport.swift` reads and writes messages over standard input and output, `MCPSession.swift` handles the MCP protocol, and the `_QuiverCalculation` files define and run every tool. CI builds and tests the package on macOS and Linux.
 
 ## License
 

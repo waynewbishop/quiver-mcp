@@ -20,16 +20,20 @@ enum _QuiverDocs: String, CaseIterable {
     var definition: [String: Any] {
         let parameter: String
         let description: String
+        let title: String
         switch self {
         case .search:
             parameter = "query"
+            title = "Search Quiver Docs"
             description = "Find relevant sections of Quiver’s versioned DocC documentation by topic or Swift API name. Returns excerpts and section IDs. Use read_quiver_doc to retrieve the full section before explaining Quiver behavior."
         case .read:
             parameter = "section_id"
+            title = "Read a Quiver Doc"
             description = "Read one section of Quiver’s versioned DocC documentation using an ID from search_quiver_docs. Returns original Markdown and a source URL for citation."
         }
         return [
             "name": rawValue,
+            "title": title,
             "description": description,
             "inputSchema": [
                 "type": "object",
@@ -37,7 +41,7 @@ enum _QuiverDocs: String, CaseIterable {
                 "required": [parameter],
                 "additionalProperties": false
             ],
-            "annotations": ["readOnlyHint": true, "openWorldHint": false]
+            "annotations": ["title": title, "readOnlyHint": true, "openWorldHint": false]
         ]
     }
 

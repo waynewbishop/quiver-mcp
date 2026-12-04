@@ -197,6 +197,65 @@ struct MCPProtocolTests {
         #expect(replies[3]["result"] != nil)
     }
 
+    @Test func oversizedMessageIsRejectedWithoutLosingTheNextOne() throws {
+        let padding = String(repeating: "x", count: 1_000)
+        let oversized = #"{"jsonrpc":"2.0","id":7,"method":"ping","params":{"_meta":{"pad":"\#(padding)"}}}"#
+        let replies = try exchange(Data(([initialize, initialized, oversized, #"{"jsonrpc":"2.0","id":8,"method":"ping"}"#, oversized]
+            .joined(separator: "\n")).utf8), maximumMessageBytes: 512)
+        try #require(replies.count == 4)
+        #expect(replies[0]["result"] != nil)
+        #expect(Self.code(replies[1]) == -32600)
+        #expect(replies[1]["id"] is NSNull)
+        #expect(replies[2]["id"] as? Int == 8)
+        #expect(replies[2]["result"] != nil)
+        // A final oversized message with no line feed is rejected too.
+        #expect(Self.code(replies[3]) == -32600)
+    }
+
+    @Test func everyToolAdvertisesATitleAndReadOnlyAnnotations() throws {
+        let replies = try exchange([initialize, initialized, #"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#])
+        let result = try #require(replies.last?["result"] as? [String: Any])
+        let tools = try #require(result["tools"] as? [[String: Any]])
+        #expect(tools.count == 49)
+        var titles = Set<String>()
+        for tool in tools {
+            let title = try #require(tool["title"] as? String, "\(tool["name"] ?? "?") has no title")
+            let annotations = try #require(tool["annotations"] as? [String: Any])
+            #expect(!title.isEmpty)
+            #expect(annotations["title"] as? String == title)
+            #expect(annotations["readOnlyHint"] as? Bool == true)
+            #expect(annotations["openWorldHint"] as? Bool == false)
+            titles.insert(title)
+        }
+        #expect(titles.count == tools.count)
+    }
+
+    @Test func booleansAndNumbersAreNotInterchangeable() throws {
+        let replies = try exchange([
+            initialize, initialized,
+            #"{"jsonrpc":"2.0","id":true,"method":"ping"}"#,
+            #"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"vector_summary","arguments":{"values":[1,true,3]}}}"#,
+            #"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"contingency_table","arguments":{"rowLabels":["A","B"],"columnLabels":["C","D"],"counts":[[1,2],[3,4]],"compareIndependence":1}}}"#,
+            #"{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"contingency_table","arguments":{"rowLabels":["A","B"],"columnLabels":["C","D"],"counts":[[1,2],[3,4]],"compareIndependence":true}}}"#
+        ])
+        try #require(replies.count == 5)
+        #expect(Self.code(replies[1]) == -32600)
+        #expect((replies[2]["result"] as? [String: Any])?["isError"] as? Bool == true)
+        #expect((replies[3]["result"] as? [String: Any])?["isError"] as? Bool == true)
+        #expect((replies[4]["result"] as? [String: Any])?["isError"] as? Bool == false)
+    }
+
+    @Test func kMeansRejectsRequestsOverTheWorkLimit() throws {
+        let rows = (0..<500).map { index in "[\(index % 7),\(index % 11),\(index % 13),\(index % 17)]" }
+        let arguments = #"{"features":[\#(rows.joined(separator: ","))],"k":500,"maxIterations":10000,"seed":1}"#
+        let request = #"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"fit_kmeans","arguments":\#(arguments)}}"#
+        let replies = try exchange([initialize, initialized, request])
+        let result = try #require(replies.last?["result"] as? [String: Any])
+        #expect(result["isError"] as? Bool == true)
+        let text = ((result["content"] as? [[String: Any]])?.first?["text"] as? String) ?? ""
+        #expect(text.contains("1 billion"))
+    }
+
     /// Calls an MCP tool in an initialized session and decodes its structured response.
     /// - Parameters:
     ///   - name: The name advertised in tool discovery.
@@ -217,13 +276,13 @@ struct MCPProtocolTests {
     }
 
     /// Feeds raw bytes through the framing loop and decodes each response independently.
-    private func exchange(_ bytes: Data) throws -> [[String: Any]] {
+    private func exchange(_ bytes: Data, maximumMessageBytes: Int = MCPStdioTransport.defaultMaximumMessageBytes) throws -> [[String: Any]] {
         let input = Pipe()
         let output = Pipe()
         try input.fileHandleForWriting.write(contentsOf: bytes)
         try input.fileHandleForWriting.close()
-        var server = _MCPServer()
-        try server.serve(input: input.fileHandleForReading, output: output.fileHandleForWriting)
+        var transport = MCPStdioTransport(maximumMessageBytes: maximumMessageBytes)
+        try transport.serve(input: input.fileHandleForReading, output: output.fileHandleForWriting)
         try output.fileHandleForWriting.close()
         let bytesRead = try output.fileHandleForReading.readToEnd()
         let responses = try #require(bytesRead)

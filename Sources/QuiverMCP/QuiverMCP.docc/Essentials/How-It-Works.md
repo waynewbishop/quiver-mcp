@@ -20,8 +20,9 @@ Quiver
 
 | Source | Start here | What to look for |
 | --- | --- | --- |
-| `QuiverMCP.swift` | ``QuiverMCP/QuiverMCP/main()`` | Starts the message loop and reports launch failures on stderr. |
-| `Core/_MCPServer.swift` | ``_MCPServer/serve()`` | Reads requests and writes the corresponding MCP responses. |
+| `QuiverMCP.swift` | ``QuiverMCP/QuiverMCP/main()`` | Starts the stdio transport and reports launch failures on stderr. |
+| `Core/MCPStdioTransport.swift` | ``MCPStdioTransport/serve()`` | Splits standard input into messages and writes each reply as a line. |
+| `Core/MCPSession.swift` | ``MCPSession/respond(to:)`` | Handles one message and returns the encoded MCP response. |
 | `Core/_QuiverCalculation.swift` | ``_QuiverCalculation/definition`` | Builds the schema the host receives during tool discovery. |
 | `Core/_QuiverCalculation.swift` | ``_QuiverCalculation/calculate(arguments:)`` | Validates the numeric arguments and calls Quiver. |
 
@@ -29,6 +30,8 @@ Quiver
 
 ## Request lifetime
 
-Each tool gets its inputs from the current message. Model tools fit and predict in the same request. See <doc:Fitting-Models-with-Quiver> for each contract. The calculation runs in memory, and the server returns the result in that message’s response. The server keeps only the MCP handshake state between requests. A host can include the tool arguments and result in its model conversation.
+Each tool gets its inputs from the current message. Model tools fit and predict in the same request. See <doc:Fitting-Models-with-Quiver> for each contract. The calculation runs in memory, and the server returns the result in that message’s response. The server keeps only the MCP handshake state between requests.
+
+Each request also has limits. One message can be at most 16 MiB, one vector or matrix argument at most 1,000,000 values, and the work in k-means, k-nearest neighbors and the gradient-descent fits at most about one billion basic steps. They protect the user's own computer from a runaway request. A host can include the tool arguments and result in its model conversation.
 
 Follow <doc:MCP-Session> for the wire protocol or <doc:Fitting-a-Line> for a complete exchange.

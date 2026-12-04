@@ -13,7 +13,7 @@
 
 import Foundation
 
-/// Launches the local Quiver MCP calculation server.
+/// Launches the local Quiver MCP calculation server over standard input and output.
 @main
 enum QuiverMCP {
     /// Serves the connection until the host closes stdin.
@@ -23,8 +23,8 @@ enum QuiverMCP {
         }
 
         do {
-            var server = _MCPServer()
-            try server.serve()
+            var transport = MCPStdioTransport()
+            try transport.serve()
         } catch {
             reportStartupError(error.localizedDescription)
         }

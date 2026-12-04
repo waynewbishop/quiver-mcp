@@ -25,6 +25,6 @@ Start with <doc:How-It-Works> to follow the source, then read <doc:MCP-Session> 
 
 ### Source reference
 
-- ``QuiverMCP/QuiverMCP``
-- ``_MCPServer``
+- ``MCPSession``
+- ``MCPStdioTransport``
 - ``_QuiverCalculation``

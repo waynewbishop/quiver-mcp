@@ -96,13 +96,71 @@ enum _QuiverCalculation: String, CaseIterable {
     case fitPolynomial = "fit_polynomial"
     case searchEmbeddings = "search_embeddings"
 
-    /// The tool description and input schema advertised during discovery.
+    /// The tool's name, title, description, input schema and annotations, advertised during discovery.
+    ///
+    /// Every calculation is read-only: it works on the arguments alone, and changes nothing
+    /// and reaches nothing outside the request.
     var definition: [String: Any] {
         [
             "name": rawValue,
+            "title": title,
             "description": "\(contract.description) Uses Quiver \(Quiver.version).",
-            "inputSchema": contract.schema
+            "inputSchema": contract.schema,
+            "annotations": ["title": title, "readOnlyHint": true, "openWorldHint": false]
         ]
+    }
+
+    /// The human-readable name a client shows for the tool.
+    var title: String {
+        switch self {
+        case .vectorSummary: "Summarize a Vector"
+        case .cosineSimilarity: "Cosine Similarity"
+        case .fitLinearRegression: "Fit a Linear Regression"
+        case .fitRidgeRegression: "Fit a Ridge Regression"
+        case .fitLogisticRegression: "Fit a Logistic Regression"
+        case .fitGaussianNaiveBayes: "Fit Gaussian Naive Bayes"
+        case .fitBernoulliNaiveBayes: "Fit Bernoulli Naive Bayes"
+        case .classifyWithKNN: "Classify with k-Nearest Neighbors"
+        case .fitKMeans: "Cluster with k-Means"
+        case .fitPCA: "Fit Principal Components"
+        case .calculateTrueEffortScore: "Calculate a True Effort Score"
+        case .fitGradientDescent: "Fit by Gradient Descent"
+        case .analyzeResiduals: "Analyze Residuals"
+        case .fitKNNPipeline: "Fit a Standardized k-NN Pipeline"
+        case .describeSample: "Describe a Sample"
+        case .correlation: "Correlation"
+        case .correlationMatrix: "Correlation Matrix"
+        case .covarianceMatrix: "Covariance Matrix"
+        case .evaluateDistribution: "Evaluate a Distribution"
+        case .frequencyTable: "Frequency Table"
+        case .histogram: "Histogram"
+        case .contingencyTable: "Contingency Table"
+        case .bayesPosterior: "Bayes Posterior"
+        case .sample: "Draw a Sample"
+        case .estimateSamplingDistribution: "Estimate a Sampling Distribution"
+        case .summarizeRegression: "Summarize a Regression"
+        case .evaluatePredictions: "Evaluate Predictions"
+        case .summarizeColumns: "Summarize Columns"
+        case .groupValues: "Group Values"
+        case .prepareSeries: "Prepare a Series"
+        case .splitIndices: "Split Indices"
+        case .fourierSpectrum: "Fourier Spectrum"
+        case .dotProduct: "Dot Product"
+        case .vectorMagnitude: "Vector Magnitude"
+        case .euclideanDistance: "Euclidean Distance"
+        case .normalizeVector: "Normalize a Vector"
+        case .projectVector: "Project a Vector"
+        case .multiplyMatrixVector: "Multiply a Matrix and Vector"
+        case .multiplyMatrices: "Multiply Matrices"
+        case .transposeMatrix: "Transpose a Matrix"
+        case .invertMatrix: "Invert a Matrix"
+        case .matrixDeterminant: "Matrix Determinant"
+        case .renderMath: "Render Math"
+        case .solveLinearSystem: "Solve a Linear System"
+        case .decomposeMatrix: "Decompose a Matrix"
+        case .fitPolynomial: "Fit a Polynomial"
+        case .searchEmbeddings: "Search Embeddings"
+        }
     }
 
     /// Validates the request arguments and performs one Quiver calculation.

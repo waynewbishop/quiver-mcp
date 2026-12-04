@@ -37,7 +37,7 @@ extension _QuiverCalculation {
     }
 
     /// Reads the shared optimization controls and validates Quiver's fitting domains.
-    private static func optimization(_ input: _CalculationInput) throws
+    private static func optimization(_ input: _CalculationInput, features: [[Double]]) throws
         -> (learningRate: Double, maxIterations: Int, tolerance: Double)
     {
         let learningRate = try input.number("learningRate", default: 0.01)
@@ -45,7 +45,10 @@ extension _QuiverCalculation {
         guard learningRate > 0.0, tolerance > 0.0 else {
             throw _CalculationError(message: "learningRate and tolerance must be positive.")
         }
-        return (learningRate, try input.integer("maxIterations", within: 1...10_000, default: 1_000), tolerance)
+        let maxIterations = try input.integer("maxIterations", within: 1...10_000, default: 1_000)
+        try requireWork([features.count, features[0].count, maxIterations],
+                        "Reduce the rows, features or maxIterations: rows × features × maxIterations must be at most 1 billion.")
+        return (learningRate, maxIterations, tolerance)
     }
 
     /// Fits Quiver ridge regression and returns its loss trace and optional predictions.
@@ -57,7 +60,7 @@ extension _QuiverCalculation {
         guard lambda >= 0.0 else {
             throw _CalculationError(message: "lambda must be nonnegative.")
         }
-        let settings = try optimization(input)
+        let settings = try optimization(input, features: features)
         let model = try Ridge.fit(features: features, targets: targets, lambda: lambda,
                                   learningRate: settings.learningRate, maxIterations: settings.maxIterations,
                                   tolerance: settings.tolerance)
@@ -75,7 +78,7 @@ extension _QuiverCalculation {
             throw _CalculationError(message: "Logistic regression requires both binary labels 0 and 1.")
         }
         let predictions = try input.predictionRows(width: features[0].count)
-        let settings = try optimization(input)
+        let settings = try optimization(input, features: features)
         let model = try LogisticRegression.fit(features: features, labels: labels,
                                                learningRate: settings.learningRate, maxIterations: settings.maxIterations,
                                                tolerance: settings.tolerance)
@@ -154,6 +157,9 @@ extension _QuiverCalculation {
         let width = features[0].count
         let predictions = try input.matrix("predict", width: width)
         let k = try input.integer("k", within: 1...features.count)
+        // Each query measures its distance to every training row.
+        try Self.requireWork([predictions.count, features.count, width],
+                        "Reduce the training or query rows: query rows × training rows × features must be at most 1 billion.")
         let bounded = _EuclideanInputs.boundedQueries(predictions, features: features)
         if self == .classifyWithKNN {
             return ["predictedLabels": try Self.classify(features: features, labels: labels, queries: bounded, k: k)]
@@ -187,7 +193,13 @@ extension _QuiverCalculation {
         let features = try input.matrix("features")
         let k = try input.integer("k", within: 1...features.count)
         let maxIterations = try input.integer("maxIterations", within: 1...10_000, default: 100)
+        // Each iteration measures every row against every centroid.
+        try requireWork([features.count, features[0].count, k, maxIterations],
+                        "Reduce the rows, features, k or maxIterations: rows × features × k × maxIterations must be at most 1 billion.")
         let predictions = try input.predictionRows(width: features[0].count)
+        // Each predicted row measures its distance to every centroid.
+        try requireWork([predictions.count, k, features[0].count],
+                        "Reduce the predict rows or k: predict rows × k × features must be at most 1 billion.")
         let training = try _EuclideanInputs(features: features)
         let model = KMeans.fit(data: training.features, k: k, maxIterations: maxIterations, seed: try input.seed())
         let centroids = model.centroids.map { $0 * training.scale }
@@ -304,7 +316,7 @@ extension _QuiverCalculation {
         let features = try input.matrix("features", minimumRows: 2)
         let targets = try input.targets(count: features.count)
         let predictions = try input.predictionRows(width: features[0].count)
-        let settings = try optimization(input)
+        let settings = try optimization(input, features: features)
         let model = try GradientDescent.fit(features: features, targets: targets,
                                             learningRate: settings.learningRate, maxIterations: settings.maxIterations,
                                             tolerance: settings.tolerance)
