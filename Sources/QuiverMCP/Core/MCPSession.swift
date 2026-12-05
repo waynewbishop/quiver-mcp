@@ -23,7 +23,7 @@ import Foundation
 /// request data to Quiver and keeps no inputs or results.
 struct MCPSession: Sendable {
     /// The version this server reports during initialization.
-    static let serverVersion = "0.1.0"
+    static let serverVersion = "1.0.0"
 
     /// Determines which requests the host can send during initialization.
     private var connection = Connection.awaitingInitialize

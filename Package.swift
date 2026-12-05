@@ -19,7 +19,7 @@ let package = Package(
     platforms: [.macOS(.v15)],
     products: [.executable(name: "quiver-mcp", targets: ["QuiverMCP"])],
     dependencies: [
-        .package(url: "https://github.com/waynewbishop/quiver.git", exact: "1.7.0")
+        .package(url: "https://github.com/waynewbishop/quiver.git", exact: "1.8.0")
     ],
     targets: [
         .executableTarget(

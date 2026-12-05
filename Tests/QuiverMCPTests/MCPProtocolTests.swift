@@ -80,7 +80,7 @@ struct MCPProtocolTests {
         let section = try #require(first["section_id"])
         let document = try tool("read_quiver_doc", arguments: #"{"section_id":"\#(section)"}"#)
         #expect(document["source"] as? String == first["source"])
-        #expect(document["quiverVersion"] as? String == "1.7.0")
+        #expect(document["quiverVersion"] as? String == "1.8.0")
         #expect((document["markdown"] as? String)?.contains("point.transformedBy(rotation)") == true)
 
         let rotation = try tool("multiply_matrix_vector", arguments: #"{"matrix":[[0,-1],[1,0]],"vector":[3,1]}"#)

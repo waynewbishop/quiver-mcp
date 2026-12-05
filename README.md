@@ -8,7 +8,7 @@ Ask Claude Code, Codex, or another Model Context Protocol (MCP) client to analyz
 [![macOS 15+](https://img.shields.io/badge/macOS-15%2B-000000?logo=apple&logoColor=white)](https://www.apple.com/macos/)
 [![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-> **Developer preview.** Quiver MCP runs locally on your computer.
+> Quiver MCP runs locally on your computer.
 
 ## See it work
 
@@ -38,7 +38,7 @@ You can also ask Quiver to check a system of equations.
 
 Quiver is written in Swift, so some questions are about the language as much as the math: how data is organized, why a call can fail, and why a fitted model behaves the way it does. Ask for a small code example when you want to try an API yourself.
 
-> Using Quiver’s Panel Workflows guide, show how to split a Panel into training and test rows while keeping its columns aligned. Cite the section you used.
+> Using the “Splitting data for evaluation” section of Quiver’s Panel Workflows guide, show how to split a Panel into training and test rows while keeping its columns aligned.
 
 > Using Quiver’s Linear Regression documentation, explain why duplicate features make the normal equation singular. Cite the section you used.
 
@@ -61,7 +61,7 @@ swift build -c release
 QUIVER_MCP="$(pwd -P)/.build/release/quiver-mcp"
 ```
 
-Swift Package Manager may download Quiver 1.7.0 on the first build. The last command captures the executable’s absolute path. Run the registration command in the same terminal window.
+Swift Package Manager may download Quiver 1.8.0 on the first build. The last command captures the executable’s absolute path. Run the registration command in the same terminal window.
 
 ### 2. Connect your client
 
@@ -103,7 +103,7 @@ Configuration file locations vary by client; consult the client’s MCP document
 
 ### 3. Try it
 
-Start a new client session and paste the [house-price prompt](#see-it-work). You can ask in plain language. The client can discover the available tools and select one based on your request.
+Start a new client session and confirm that `quiver` appears in the client’s MCP server list (`/mcp` in Claude Code and Codex). Then paste the [house-price prompt](#see-it-work) and check that the assistant calls `fit_linear_regression`. The numbers in that example are simple enough for an assistant to compute without Quiver, so the tool call, not the answer, shows the connection works. You can ask in plain language. The client can discover the available tools and select one based on your request.
 
 For a complete MCP exchange in the terminal, see [Fitting a Line](Sources/QuiverMCP/QuiverMCP.docc/Worked-Examples/Fitting-a-Line.md).
 
@@ -128,7 +128,7 @@ Your MCP client may include tool inputs and results in the model conversation. H
 | Score a workout | `calculate_true_effort_score` |
 | Look up Quiver documentation | `search_quiver_docs`, `read_quiver_doc` |
 
-The MCP `tools/list` response is the authoritative source for each tool’s description and input schema. See the [model guide](Sources/QuiverMCP/QuiverMCP.docc/Essentials/Fitting-Models-with-Quiver.md) for required arguments, optional controls, and result fields.
+The MCP `tools/list` response is the authoritative source for each tool’s description and input schema. For the model-fitting tools, [Fitting Models with Quiver](Sources/QuiverMCP/QuiverMCP.docc/Essentials/Fitting-Models-with-Quiver.md) covers required arguments, optional controls, and result fields. The guides below cover the other categories.
 
 ## Documentation
 
